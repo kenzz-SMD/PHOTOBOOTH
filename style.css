@@ -1573,8 +1573,23 @@ body:has(#booth-screen:not(.hidden)), body:has(#edit-screen:not(.hidden)) {
 #template-screen h1::after { animation-delay: 1.2s; }
 #template-screen h1 + p, #template-screen .template-error { font-size: 14px; }
 
-#template-list { gap: 26px 22px; margin: 26px 0 22px; padding-top: 10px; }
+.template-category-control {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: fit-content; max-width: 100%; margin: 16px auto 0; padding: 8px 12px 8px 16px;
+  border: 1px solid rgba(255, 143, 171, .32); border-radius: 999px;
+  background: rgba(255, 255, 255, .72); color: #704858;
+  box-shadow: 0 5px 16px rgba(120, 70, 50, .09); font-size: 13px; font-weight: 800;
+}
+.template-category-control select {
+  min-width: 220px; max-width: min(62vw, 320px); padding: 9px 36px 9px 13px;
+  border: 1px solid rgba(255, 143, 171, .42); border-radius: 999px;
+  background: #fffafc; color: #5a3b4a; font: inherit; font-size: 14px; font-weight: 700;
+  cursor: pointer;
+}
+.template-category-control select:focus-visible { outline: 3px solid #c084fc; outline-offset: 2px; }
+#template-list { gap: 22px 18px; margin: 20px 0 22px; padding-top: 8px; }
 
+.template-option { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .template-card {
   position: relative; padding: 18px 14px 12px; gap: 10px;
   background: #fff; border: 0; border-radius: 10px; font-family: inherit; font-size: 15px; font-weight: 700; color: #5a3b4a;
@@ -1584,18 +1599,18 @@ body:has(#booth-screen:not(.hidden)), body:has(#edit-screen:not(.hidden)) {
   animation: cardIn .55s cubic-bezier(.3, 1.4, .5, 1) backwards;
   -webkit-tap-highlight-color: transparent;
 }
-.template-card:nth-child(odd)  { --tilt: -2.2deg; }
-.template-card:nth-child(even) { --tilt: 2deg; }
-.template-card:nth-child(3n)   { --tilt: -.8deg; }
-.template-card:nth-child(1) { animation-delay: .08s; } .template-card:nth-child(2) { animation-delay: .16s; }
-.template-card:nth-child(3) { animation-delay: .24s; } .template-card:nth-child(4) { animation-delay: .32s; }
-.template-card:nth-child(5) { animation-delay: .40s; } .template-card:nth-child(6) { animation-delay: .48s; }
+.template-option:nth-child(odd) .template-card  { --tilt: -2.2deg; }
+.template-option:nth-child(even) .template-card { --tilt: 2deg; }
+.template-option:nth-child(3n) .template-card   { --tilt: -.8deg; }
+.template-option:nth-child(1) .template-card { animation-delay: .08s; } .template-option:nth-child(2) .template-card { animation-delay: .16s; }
+.template-option:nth-child(3) .template-card { animation-delay: .24s; } .template-option:nth-child(4) .template-card { animation-delay: .32s; }
+.template-option:nth-child(5) .template-card { animation-delay: .40s; } .template-option:nth-child(6) .template-card { animation-delay: .48s; }
 .template-card::before {                      /* washi tape */
   content: ''; position: absolute; top: -10px; left: 50%; width: 62px; height: 20px; transform: translateX(-50%) rotate(-4deg);
   background: repeating-linear-gradient(45deg, rgba(255, 179, 198, .9) 0 6px, rgba(255, 224, 232, .9) 6px 12px);
   box-shadow: 0 1px 4px rgba(0, 0, 0, .15);
 }
-.template-card:nth-child(even)::before {
+.template-option:nth-child(even) .template-card::before {
   background: repeating-linear-gradient(45deg, rgba(200, 182, 255, .9) 0 6px, rgba(232, 222, 255, .9) 6px 12px); transform: translateX(-50%) rotate(4deg);
 }
 .template-card:hover { transform: rotate(0) translateY(-8px) scale(1.05); box-shadow: 0 18px 34px rgba(90, 50, 30, .28); }
@@ -1615,6 +1630,32 @@ body:has(#booth-screen:not(.hidden)), body:has(#edit-screen:not(.hidden)) {
   font-size: 19px; font-weight: 800; color: #fff; border-radius: 50%;
   background: linear-gradient(135deg, #ff8fab, #ff5d7a); box-shadow: 0 4px 10px rgba(255, 93, 122, .5), 0 0 0 3px #fff;
   animation: badgePop .5s cubic-bezier(.3, 2, .5, 1);
+}
+.template-preview-btn {
+  padding: 8px 16px; border: 1px solid rgba(214, 58, 90, .28); border-radius: 999px;
+  background: rgba(255, 255, 255, .88); color: #a5365b; font: inherit; font-size: 13px;
+  font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(90, 50, 30, .12);
+  transition: transform .2s, box-shadow .2s, background .2s;
+}
+.template-preview-btn:hover { transform: translateY(-2px); background: #fff; box-shadow: 0 7px 16px rgba(90, 50, 30, .18); }
+.template-preview-btn:focus-visible, .template-card:focus-visible, .template-preview-close:focus-visible {
+  outline: 3px solid #9a5de0; outline-offset: 3px;
+}
+.template-preview-dialog {
+  position: relative; width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+  padding: 24px; border: 1px solid rgba(255, 255, 255, .9); border-radius: 24px;
+  color: #5a3b4a; background: linear-gradient(145deg, #fffaf7, #ffeef5);
+  box-shadow: 0 24px 80px rgba(65, 32, 50, .35); text-align: center;
+}
+.template-preview-dialog::backdrop { background: rgba(42, 25, 40, .58); backdrop-filter: blur(5px); }
+.template-preview-dialog h2 { margin: 0 70px 16px; font-size: 20px; }
+.template-preview-dialog img {
+  display: block; width: auto; height: min(70vh, 680px); max-width: 100%; margin: 0 auto;
+  object-fit: contain; border-radius: 8px; box-shadow: 0 5px 18px rgba(60, 35, 45, .2);
+}
+.template-preview-close {
+  position: absolute; top: 14px; right: 14px; padding: 8px 13px; border: 0; border-radius: 999px;
+  color: #674a5a; background: #f2e4eb; font: inherit; font-weight: 800; cursor: pointer;
 }
 @keyframes tplPick { 0% { transform: rotate(var(--tilt, 0)) scale(.95); } 55% { transform: rotate(0) translateY(-12px) scale(1.1); } 100% { transform: rotate(0) translateY(-6px) scale(1.04); } }
 @keyframes badgePop { from { transform: scale(0) rotate(-90deg); } }
@@ -1637,7 +1678,9 @@ body:has(#booth-screen:not(.hidden)), body:has(#edit-screen:not(.hidden)) {
 
 @media (max-width: 600px) {
   #template-screen { margin: 14px 8px 30px; padding: 22px 10px 26px; border-radius: 24px; }
-  #template-list { gap: 22px 14px; }
+  .template-category-control { gap: 7px; padding: 7px 9px 7px 12px; font-size: 12px; }
+  .template-category-control select { min-width: 0; width: min(58vw, 230px); padding: 8px 30px 8px 10px; font-size: 13px; }
+  #template-list { gap: 18px 12px; margin: 16px 0 18px; }
   .template-preview { width: 108px; height: 324px; }
 }
 @media (prefers-reduced-motion: reduce) {

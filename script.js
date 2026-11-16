@@ -38,7 +38,9 @@ const FALLBACK_TEMPLATES = [
 const STORE_OK = (typeof TemplateStore !== 'undefined' && typeof StripStore !== 'undefined');
 const TEMPLATES = (typeof BUILTIN_TEMPLATES !== 'undefined') ? BUILTIN_TEMPLATES : FALLBACK_TEMPLATES;
 let allTemplates = TEMPLATES.slice();
+let templateCategories = (typeof BUILTIN_CATEGORIES !== 'undefined') ? BUILTIN_CATEGORIES.slice() : [];
 let selectedTemplate = null;
+let activeTemplateCategoryId = '';
 
 // ===================== ELEMENTS =====================
 const $ = (id) => document.getElementById(id);
@@ -48,7 +50,11 @@ const startBtn = $('start-btn');
 const welcomeScreen = $('welcome-screen');
 const templateScreen = $('template-screen');
 const templateList = $('template-list');
+const templateCategorySelect = $('template-category');
 const templateConfirm = $('template-confirm');
+const templatePreviewDialog = $('template-preview-dialog');
+const templatePreviewTitle = $('template-preview-title');
+const templatePreviewImage = $('template-preview-image');
 const templateLabel = $('template-label');
 const boothScreen = $('booth-screen');
 const video = $('camera');
@@ -61,6 +67,7 @@ const countdownEl = $('countdown');
 const flashEl = $('flash');
 const mirrorBtn = $('mirror-btn');
 const flashBtn = $('flash-btn');
+const cameraFacingBtn = $('camera-facing-btn');
 const cameraShotCount = $('camera-shot-count');
 const cameraShotTotal = $('camera-shot-total');
 const cameraShots = $('camera-shots');
@@ -110,6 +117,7 @@ const galleryEl = $('gallery');
 
 let cameraStarted = false;
 let cameraRequestId = 0;
+let cameraFacingMode = 'user';
 let mirrorEnabled = true;
 let flashEnabled = true;
 let currentShotCount = 0;
@@ -187,7 +195,12 @@ function applyCameraMirror() {
 }
 
 function syncCameraTools() {
-  if (!mirrorBtn || !flashBtn) return;
+  if (!mirrorBtn || !flashBtn || !cameraFacingBtn) return;
+  const selfie = cameraFacingMode === 'user';
+  cameraFacingBtn.textContent = I18N.t(selfie ? 'camera.selfie' : 'camera.back');
+  cameraFacingBtn.setAttribute('aria-label', I18N.t(selfie ? 'camera.switchBack' : 'camera.switchSelfie'));
+  cameraFacingBtn.title = I18N.t('camera.switchHint');
+
   mirrorBtn.classList.toggle('is-on', mirrorEnabled);
   mirrorBtn.setAttribute('aria-pressed', String(mirrorEnabled));
   mirrorBtn.textContent = mirrorEnabled ? '↔ Mirror on' : '↔ Mirror off';
@@ -407,7 +420,56 @@ flashBtn?.addEventListener('click', () => {
   }
 });
 
+cameraFacingBtn?.addEventListener('click', async () => {
+  if (cameraFacingBtn.disabled) return;
+  const previousMode = cameraFacingMode;
+  const nextMode = previousMode === 'user' ? 'environment' : 'user';
+  cameraFacingBtn.disabled = true;
+  stopCamera();
+  cameraFacingMode = nextMode;
+  mirrorEnabled = nextMode === 'user';
+  syncCameraTools();
+
+  const started = await startCamera(nextMode, false);
+  if (!started) {
+    cameraFacingMode = previousMode;
+    mirrorEnabled = previousMode === 'user';
+    syncCameraTools();
+    const restored = await startCamera(previousMode, false);
+    toast(restored
+      ? I18N.t('camera.switchFailed')
+      : I18N.t('camera.switchAndRestoreFailed'));
+  }
+  cameraFacingBtn.disabled = false;
+});
+
 // ===================== TEMPLATE PICKER =====================
+function getTemplateCategoryId(tpl) {
+  if (templateCategories.some((category) => category.id === tpl.categoryId)) return tpl.categoryId;
+  if (templateCategories.some((category) => category.id === DEFAULT_CATEGORY_ID)) return DEFAULT_CATEGORY_ID;
+  return templateCategories[0]?.id || '';
+}
+
+function renderTemplateCategories() {
+  templateCategorySelect.innerHTML = '';
+  templateCategories.forEach((category) => {
+    const option = document.createElement('option');
+    option.value = category.id;
+    option.textContent = (category.emoji ? category.emoji + ' ' : '') + category.name;
+    templateCategorySelect.appendChild(option);
+  });
+
+  const activeCategoryExists = templateCategories.some((category) => category.id === activeTemplateCategoryId);
+  if (!activeCategoryExists) {
+    const selectedCategory = selectedTemplate && getTemplateCategoryId(selectedTemplate);
+    const firstTemplateCategory = allTemplates.length ? getTemplateCategoryId(allTemplates[0]) : '';
+    activeTemplateCategoryId = selectedCategory || firstTemplateCategory ||
+      (templateCategories[0] && templateCategories[0].id) || '';
+  }
+  templateCategorySelect.value = activeTemplateCategoryId;
+  templateCategorySelect.closest('.template-category-control').classList.toggle('hidden', !templateCategories.length);
+}
+
 function buildTemplateList() {
   templateList.innerHTML = '';
 
@@ -416,7 +478,17 @@ function buildTemplateList() {
     return;
   }
 
-  allTemplates.forEach((tpl) => {
+  const visibleTemplates = activeTemplateCategoryId
+    ? allTemplates.filter((tpl) => getTemplateCategoryId(tpl) === activeTemplateCategoryId)
+    : allTemplates;
+  if (!visibleTemplates.length) {
+    templateList.innerHTML = '<p class="template-error">No templates in this category yet. Add one in the Admin screen.</p>';
+    return;
+  }
+
+  visibleTemplates.forEach((tpl) => {
+    const option = document.createElement('div');
+    option.className = 'template-option';
     const card = document.createElement('button');
     card.className = 'template-card';
     card.type = 'button';
@@ -426,7 +498,7 @@ function buildTemplateList() {
     preview.alt = tpl.name;
     preview.classList.add('template-preview');
     preview.onerror = () => {
-      card.remove();
+      option.remove();
       if (!templateList.querySelector('.template-card')) {
         templateList.innerHTML =
           '<p class="template-error">Templates not found. Check that the folder is named ' +
@@ -449,10 +521,44 @@ function buildTemplateList() {
       templateConfirm.disabled = false;
     });
 
-    templateList.appendChild(card);
+    const previewButton = document.createElement('button');
+    previewButton.className = 'template-preview-btn';
+    previewButton.type = 'button';
+    previewButton.textContent = I18N.t('tmpl.preview.button');
+    previewButton.setAttribute('aria-label', I18N.t('tmpl.preview.aria', { name: tpl.name }));
+    previewButton.addEventListener('click', () => {
+      templatePreviewTitle.textContent = tpl.name;
+      templatePreviewImage.src = tpl.src;
+      templatePreviewImage.alt = tpl.name;
+      templatePreviewDialog.showModal();
+    });
+
+    option.appendChild(card);
+    option.appendChild(previewButton);
+    templateList.appendChild(option);
   });
 }
+templateCategorySelect.addEventListener('change', () => {
+  activeTemplateCategoryId = templateCategorySelect.value;
+  if (selectedTemplate && getTemplateCategoryId(selectedTemplate) !== activeTemplateCategoryId) {
+    selectedTemplate = null;
+    templateConfirm.disabled = true;
+  }
+  buildTemplateList();
+});
+renderTemplateCategories();
 buildTemplateList();
+
+$('template-preview-close').addEventListener('click', () => templatePreviewDialog.close());
+templatePreviewDialog.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    templatePreviewDialog.close();
+  }
+});
+templatePreviewDialog.addEventListener('click', (event) => {
+  if (event.target === templatePreviewDialog) templatePreviewDialog.close();
+});
 
 if (!STORE_OK) {
   templateScreen.querySelector('h1').insertAdjacentHTML('afterend',
@@ -472,6 +578,14 @@ async function refreshTemplates() {
     Fx.loading.hide();
   }
   allTemplates = TEMPLATES.concat(custom);
+  if (typeof CategoryStore !== 'undefined') {
+    try {
+      templateCategories = await CategoryStore.list();
+    } catch (err) {
+      console.error('Template categories could not be loaded:', err);
+    }
+  }
+  renderTemplateCategories();
 
   if (selectedTemplate && !allTemplates.some((t) => t.id === selectedTemplate.id) &&
       !templateScreen.classList.contains('hidden')) {
@@ -511,28 +625,34 @@ changeTemplateBtn.addEventListener('click', () => {
 });
 
 // ===================== 2. CAMERA =====================
-function startCamera() {
-  if (cameraStarted) return;
+async function startCamera(facingMode = cameraFacingMode, showError = true) {
+  if (cameraStarted) return true;
   syncCameraTools();
   applyCameraMirror();
   const requestId = ++cameraRequestId;
 
-  navigator.mediaDevices.getUserMedia({ video: true })
-    .then((stream) => {
-      if (requestId !== cameraRequestId || boothScreen.classList.contains('hidden')) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      video.srcObject = stream;
-      cameraStarted = true;
-      applyCameraMirror();
-      startAr();
-    })
-    .catch((err) => {
-      if (requestId !== cameraRequestId) return;
-      console.error('Camera error:', err);
-      alert('Could not access camera: ' + err.message);
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facingMode } }
     });
+    if (requestId !== cameraRequestId || boothScreen.classList.contains('hidden')) {
+      stream.getTracks().forEach((track) => track.stop());
+      return false;
+    }
+    video.srcObject = stream;
+    cameraStarted = true;
+    cameraFacingMode = facingMode;
+    mirrorEnabled = facingMode === 'user';
+    syncCameraTools();
+    applyCameraMirror();
+    startAr();
+    return true;
+  } catch (err) {
+    if (requestId !== cameraRequestId) return false;
+    console.error('Camera error:', err);
+    if (showError) alert('Could not access camera: ' + err.message);
+    return false;
+  }
 }
 
 function stopCamera() {
@@ -551,6 +671,7 @@ stripBtn.addEventListener('click', () => {
   changeTemplateBtn.disabled = true;
   galleryBtn.disabled = true;
   boothHomeBtn.disabled = true;
+  cameraFacingBtn.disabled = true;
   motionFramesByShot = [];
   resetGifStrip();
   resetShotRail();
@@ -577,12 +698,14 @@ function captureStrip(shotNumber, photos) {
       } else {
         countdownEl.textContent = '';
         boothHomeBtn.disabled = false;
+        cameraFacingBtn.disabled = false;
         startEdit(photos);
       }
     }).catch((err) => {
       console.error('Could not capture photo slot:', err);
       countdownEl.textContent = '';
       boothHomeBtn.disabled = false;
+      cameraFacingBtn.disabled = false;
       [stripBtn, changeTemplateBtn, galleryBtn].forEach((button) => { button.disabled = false; });
       toast('Could not capture the strip: ' + err.message);
     });
@@ -2062,6 +2185,7 @@ $('qr-close').addEventListener('click', () => $('qr-dlg').close());
 $('qr-dlg').addEventListener('click', (e) => { if (e.target === $('qr-dlg')) $('qr-dlg').close(); });
 // keep the capture-button label in the chosen language
 window.addEventListener('langchange', () => {
+  syncCameraTools();
   if (selectedTemplate) stripBtn.textContent = I18N.t('btn.capture', { n: currentSlots().length });
   if ($('qr-dlg').open && qrCache.link) ShareUI.render($('qr-social'), qrCache.link, I18N.t('get.title'));
 });

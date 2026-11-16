@@ -161,9 +161,18 @@
   <!-- Template picker (between Start and Camera) -->
   <div id="template-screen" class="hidden">
     <h1 data-i18n="tmpl.title">Choose your template</h1>
+    <label class="template-category-control">
+      <span data-i18n="tmpl.category">Template category</span>
+      <select id="template-category"></select>
+    </label>
     <div id="template-list"></div>
     <button id="template-confirm" disabled data-i18n="tmpl.continue">Continue</button>
   </div>
+  <dialog id="template-preview-dialog" class="template-preview-dialog" aria-labelledby="template-preview-title">
+    <button id="template-preview-close" class="template-preview-close" type="button" data-i18n="tmpl.preview.close">Close</button>
+    <h2 id="template-preview-title"></h2>
+    <img id="template-preview-image" alt="">
+  </dialog>
 
   <!-- ============ 2. CAMERA ============ -->
   <div id="booth-screen" class="hidden">
@@ -183,6 +192,7 @@
         <div id="countdown"></div>
         <div id="flash"></div>
         <div class="camera-tools" aria-label="Camera options">
+          <button id="camera-facing-btn" class="camera-tool" type="button" aria-label="Switch to back camera" title="Switch between selfie and back camera">🤳 Selfie</button>
           <button id="mirror-btn" class="camera-tool is-on" type="button" aria-pressed="true" title="Mirror the preview and photos">↔ Mirror on</button>
           <button id="flash-btn" class="camera-tool is-on" type="button" aria-pressed="true" title="Flash effect and device flash where supported">⚡ Flash on</button>
         </div>
